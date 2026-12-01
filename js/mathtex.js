@@ -78,7 +78,7 @@
   }
 
   // ---------- 排版 ----------
-  const MF = '"Cambria Math"', TF = '"Cambria Math", "Opus Serif"';
+  const MF = '"Opus Serif", "Cambria Math"', TF = '"Opus Serif", "Cambria Math"';
   function measure(ctx, txt, size, font) { ctx.font = `${size}px ${font === 'text' ? TF : MF}`; return ctx.measureText(txt).width; }
   function lay(ctx, node, size) {
     if (Array.isArray(node)) return layList(ctx, node, size);

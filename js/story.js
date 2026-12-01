@@ -21,7 +21,7 @@
   // ---------------- 任务栏时钟 ----------------
   O.clockSec = t => {
     const base = 3 * 3600 + 14 * 60 + 39;            // 03:14:39 开始录制
-    if (t >= T.clockRev) return base + 183 - Math.floor(t - T.clockRev + 1);
+    if (t >= T.clockRev) return base + 183 - Math.floor((t - T.clockRev + 1) * 4);   // 读秒 + 4 倍倒走，跨分钟看得见
     if (t >= T.start && t < T.done + .2) {            // 计算时秒数卡顿 / 跳帧
       const w = Math.floor(t * 4), r = O.hash(w, 77);
       const j = r < .2 ? -1 : r > .85 ? 1 : 0;
@@ -29,34 +29,37 @@
     }
     return base + Math.floor(t);
   };
-  O.clockStr = t => { const s = O.clockSec(t); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, ss = s % 60; return `${h}:${String(m).padStart(2, '0')}:${String(ss).padStart(2, '0')}`; };
+  O.clockStr = t => { const s = Math.max(0, O.clockSec(t)), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60, ss = s % 60; return `11月30日 周一 ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(ss).padStart(2, '0')}`; };
 
   // ---------------- 界面几何（逻辑像素 2560×1440） ----------------
   const G = O.G = {
     win: { x: 340, y: 40, w: 1880, h: 1330 }, title: 40, side: 272,
     cx: 1416, col0: 1026, col1: 1806,
-    // 新会话（空状态）
-    greetY: 440, inp0: { x: 1026, y: 480, w: 780, h: 146 },
-    // 发送后：输入框在底部
-    inp1: { x: 1026, y: 1196, w: 780, h: 140 },
-    ddW: 350, permW: 364,
+    // 空状态与发送后：输入条都在窗口底部（与真实豆包一致）
+    greetY: 470, inp0: { x: 1026, y: 1150, w: 780, h: 150 },
+    inp1: { x: 1026, y: 1150, w: 780, h: 150 },
+    ddW: 430, permW: 364,
   };
   // 输入框底部一排控件（相对输入框）
   G.ctrl = r => ({
-    plus: { x: r.x + 28, y: r.y + r.h - 34 },
-    perm: { x: r.x + 52, y: r.y + r.h - 49, h: 30 },
-    model: { r: r.x + r.w - 62, y: r.y + r.h - 49, h: 30 },
-    send: { x: r.x + r.w - 54, y: r.y + r.h - 52, s: 36 },
+    plus: { x: r.x + 26, y: r.y + r.h - 38 },
+    perm: { x: r.x + 208, y: r.y + r.h - 44, h: 32 },
+    model: { r: r.x + r.w - 66, y: r.y + r.h - 44, h: 32 },
+    send: { x: r.x + r.w - 58, y: r.y + r.h - 48, s: 38 },
   });
-  G.dd = { x: G.col1 - 350, y: 636, w: 350, row: 58 };           // 模型菜单
-  G.dd.effY = G.dd.y + 8 + 4 * G.dd.row + 16;                      // Effort 区起点
-  G.dd.trackY = G.dd.effY + 58; G.dd.n0 = G.dd.x + 40; G.dd.step = 66;   // 刻度 x = n0 + i*step
-  G.dd.h = G.dd.effY + 104 - G.dd.y;
-  G.perm = { x: G.inp0.x + 40, y: 636, w: 364, row: 60 };
+  // 模型弹层：11 行 + 底行「推理强度　自动 ›」，底边贴住「自动」chip 上方
+  G.dd = { x: G.col1 - 66 - 430, y: 444, w: 430, row: 54 };
+  G.dd.h = 16 + 11 * G.dd.row + 12 + 48 + 16;
+  G.dd.y = (G.inp0.y - 20) - G.dd.h;                                // 底边与「自动」chip 上方对齐
+  G.dd.effY = G.dd.y + 16 + 11 * G.dd.row + 12;                     // 底行（推理强度）顶部
+  G.dd.trackY = G.dd.effY + 34;                                     // 底行中心
+  G.dd.sub = { x: G.dd.x - 148, y: G.dd.y + G.dd.h - 16 - 4 * 48, w: 140, row: 48 };  // 推理强度子菜单（左侧、底边对齐）
+  G.perm = { x: G.ctrl(G.inp0).perm.x - 30, y: G.inp0.y - 24 - (20 + 3 * 66), w: 430, row: 66 };
   G.dlg = { x: G.cx - 270, y: 488, w: 540, h: 262 };
   G.dlg.cancel = { x: G.dlg.x + G.dlg.w - 270, y: G.dlg.y + G.dlg.h - 62, w: 108, h: 40 };
   G.dlg.cont = { x: G.dlg.x + G.dlg.w - 150, y: G.dlg.y + G.dlg.h - 62, w: 126, h: 40 };
-  G.rowY = i => G.dd.y + 8 + i * G.dd.row;                          // 模型行顶部
+  G.rowY = i => G.dd.y + 16 + i * G.dd.row;                         // 模型行顶部
+  G.subY = i => G.dd.sub.y + i * G.dd.sub.row;                      // 推理强度项顶部
   G.view = { y0: G.win.y + G.title + 56, y1: G.inp1.y - 44 };     // 对话视口
 
   // ---------------- 打字（含微软拼音输入法） ----------------
@@ -68,7 +71,7 @@
     ['p', .75], ['b', 6], ['p', .45],
     ['c', 'jiran', ['既然', '记染', '寄然', '几然'], 0, 'space'],
     ['c', 'nijiao', ['你叫', '腻叫', '你教', '逆角'], 0, 'space'],
-    ['k', ' '], ['shift'], ['k', 'O', 1], ['k', 'p'], ['k', 'u'], ['k', 's'], ['k', ' '], ['k', '5'], ['k', '0'], ['shift'],
+    ['c', 'doubao', ['豆包', '豆包', '都包', '斗包'], 0, 'space'], ['k', ' '], ['k', '2'], ['k', '0'], ['k', '0'], ['shift'], ['k', 'P'], ['k', 'r'], ['k', 'o'], ['shift'],
     ['k', '，'],
     ['c', 'nanigaosuwo', ['那你告诉我', '那你告诉', '那你', '拿你'], 0, 'space'],
     ['c', 'zenmenizhuan', ['怎么逆转', '怎么', '怎么你转', '怎么逆'], 0, 'space'],
@@ -111,7 +114,7 @@
     }
     return { text, comp, cand, sel, en };
   };
-  O.userMsg = '既然你叫 Opus 50，那你告诉我怎么逆转熵增吧😂';
+  O.userMsg = '既然你叫豆包 200 Pro，那你告诉我怎么逆转熵增吧😂';
 
   // ---------------- 光标 ----------------
   const d = G.dd, c0 = G.ctrl(G.inp0);
@@ -126,23 +129,23 @@
     [20.3, [d.x + 132, rowC(3) - 2], 'io'], [22.3, [d.x + 134, rowC(3)]],
     [22.9, [d.x + 122, rowC(2) - 4], 'io'], [23.8, [d.x + 120, rowC(2) - 2]],       // 移开……
     [24.6, [d.x + 135, rowC(3) + 1], 'io'], [26.2, [d.x + 136, rowC(3) + 1]],       // ……又回来
-    [27.3, [d.n0 + 2 * d.step, d.trackY + 2], 'io'], [T.drag0, [d.n0 + 2 * d.step, d.trackY + 2]],
-    [T.drag1, [d.n0 + 3 * d.step + 3, d.trackY + 3], 'io'], [30.8, [d.n0 + 3 * d.step + 3, d.trackY + 3]],
-    [31.3, [1290, 820], 'io'], [32.0, [1270, 800]],
+    [27.3, [d.x + d.w - 120, d.trackY], 'io'], [T.drag0, [d.x + d.w - 116, d.trackY + 2]],
+    [T.drag1, [d.sub.x + 46, G.subY(3) + 24], 'io'], [30.8, [d.sub.x + 48, G.subY(3) + 24]],
+    [31.3, [1290, 1010], 'io'], [32.0, [1270, 990]],
     [32.9, [c0.perm.x + 70, c0.perm.y + 15], 'io'], [33.3, [c0.perm.x + 72, c0.perm.y + 16]],
-    [34.4, [G.perm.x + 150, G.perm.y + 8 + 3.5 * G.perm.row], 'io'], [34.7, [G.perm.x + 152, G.perm.y + 8 + 3.5 * G.perm.row]],
+    [34.4, [G.perm.x + 150, G.perm.y + 10 + 2.5 * G.perm.row - 10], 'io'], [34.7, [G.perm.x + 152, G.perm.y + 10 + 2.5 * G.perm.row - 10]],
     [36.3, [G.dlg.cont.x + 70, G.dlg.cont.y + 24], 'io'], [36.9, [G.dlg.cont.x + 64, G.dlg.cont.y + 20]],
     [37.5, [G.dlg.cont.x + 72, G.dlg.cont.y + 23]], [38.0, [G.dlg.cont.x + 70, G.dlg.cont.y + 22]],
     [39.9, [G.inp0.x + 180, G.inp0.y + 46], 'io'], [40.3, [G.inp0.x + 182, G.inp0.y + 46]],
     [41.2, [G.inp0.x + 260, G.inp0.y + 110], 'io'], [51.3, [G.inp0.x + 262, G.inp0.y + 112]],
-    [52.4, [1968, 1080], 'io'], [154.6, [1968, 1080]],
+    [52.4, [1210, 1150], 'io'], [154.6, [1210, 1150]],
   ];
-  // 第二段（确认卡片）光标——依赖卡片布局，在 claude.js 布局完成后由 O.cardBtns 提供
+  // 第二段（确认卡片）光标——依赖卡片布局，在 doubao.js 布局完成后由 O.cardBtns 提供
   O.cursorAt = t => {
     if (t < 154.6) return O.track(O.cursorKeys, t);
     const b = O.cardBtns || { go: [G.col0 + 60, 380], no: [G.col0 + 196, 380] };
     const mid = [(b.go[0] + b.no[0]) / 2, b.go[1] + 2];
-    const K = [[154.6, [1968, 1080]], [156.0, mid, 'io'], [156.6, [mid[0] + 6, mid[1] + 3]],
+    const K = [[154.6, [1210, 1150]], [156.0, mid, 'io'], [156.6, [mid[0] + 6, mid[1] + 3]],
       [157.2, [b.no[0] - 4, b.no[1] + 1], 'io'], [158.1, [b.no[0] - 2, b.no[1] + 3]],    // 移向取消，停住
       [158.9, [b.go[0] + 8, b.go[1] + 2], 'io'], [T.click, [b.go[0] + 4, b.go[1] + 3]]];  // 慢慢回到开始
     const p = O.track(K, t);
@@ -202,7 +205,7 @@
     H('s6', 127.5, '§6　求解 ⟨Φ_f|'),
     M('s6m', 127.9, '\\dim \\mathcal{H} \\approx \\exp(10^{122})'),
     { id: 's6a', k: 'line', t0: 128.6, segs: [{ s: '以 2026 年全部算力求解：' }, { m: '\\approx 10^{10^{121}}' }, { s: ' 年' }] },
-    { id: 's6b', k: 'line', t0: 129.35, segs: [{ s: 'Opus 50：' }, { s: '11.7 秒', b: 1 }, { s: '　' }, { s: '[开始]', tag: 1, at: T.start - .1 }] },
+    { id: 's6b', k: 'line', t0: 129.35, segs: [{ s: '豆包 200 Pro：' }, { s: '11.7 秒', b: 1 }, { s: '　' }, { s: '[开始]', tag: 1, at: T.start - .1 }] },
     { id: 'w', k: 'water', t0: T.start + .15, t1: T.waterEnd },
     P('v1', 139.2, '✓ 边界一致性：通过', { cps: 60, ok: 1 }),
     P('v2', 139.8, '✓ 因果闭合：通过', { cps: 60, ok: 1 }),
@@ -254,24 +257,27 @@
   O.camKeys = [
     [0, { at: [1280, 700], d: .80, yaw: -5, pitch: 7, roll: -.7, fov: 68, ap: 1, sh: 1 }],
     [6.0, { at: [1300, 690], d: .76, yaw: -4.5, pitch: 6.6 }],
-    [11.6, { at: [1600, 600], d: .36, yaw: 6, pitch: 5, fov: 56, roll: -.4 }, 'io'],
-    [13.6, { at: [1640, 740], d: .29, yaw: 19, pitch: 7, fov: 46, ft: [1560, 680] }, 'io'],
-    [15.0, { at: [1640, 760], d: .285, yaw: 20, pitch: 7, ft: [1560, 680] }],
-    [17.0, { at: [1620, 800], d: .275, yaw: 21, pitch: 6, ft: [1560, 852] }, 'io'],
-    [19.6, { at: [1600, 835], d: .24, yaw: 18, pitch: 5, ft: [1560, 852] }],
-    [21.0, { at: [1572, 850], d: .105, yaw: 14, pitch: 4, fov: 40, ft: [1572, 850] }, 'io'],
-    [25.7, { at: [1585, 852], d: .098, yaw: 13, pitch: 4 }, 'lin'],
-    [27.1, { at: [1640, 935], d: .21, yaw: 9, pitch: 4, fov: 46 }, 'io'],
-    [28.5, { at: [1690, 950], d: .2, yaw: 9, pitch: 3.5 }],
-    [29.7, { at: [1715, 955], d: .205, yaw: 9, pitch: 3.5 }],
-    [30.8, { at: [1730, 950], d: .26, yaw: 7, pitch: 3 }, 'o2'],
-    [32.6, { at: [1250, 640], d: .32, yaw: -6, pitch: 5, fov: 50 }, 'io'],
-    [34.5, { at: [1240, 735], d: .3, yaw: -8, pitch: 6 }, 'io'],
+    [11.6, { at: [1560, 700], d: .36, yaw: 6, pitch: 5, fov: 56, roll: -.4 }, 'io'],
+    [13.6, { at: [1500, 505], d: .37, yaw: 12, pitch: 7, fov: 52, ft: [1490, 512] }, 'io'],
+    [15.0, { at: [1500, 468], d: .265, yaw: 12, pitch: 6 }, 'io'],
+    [16.4, { at: [1500, 472], d: .26 }],
+    [17.4, { at: [1500, 524], d: .255, yaw: 11 }, 'io'],
+    [18.8, { at: [1500, 528], d: .26 }],
+    [19.9, { at: [1500, 578], d: .245, yaw: 10 }, 'io'],
+    [21.0, { at: [1496, 622], d: .255, yaw: 10, pitch: 4, fov: 48 }, 'io'],
+    [23.4, { at: [1490, 572], d: .255, yaw: 11, pitch: 4, fov: 48 }, 'io'],   // 光标退回上一行，镜头跟下去
+    [26.2, { at: [1490, 626], d: .245, yaw: 11, pitch: 4, fov: 46 }, 'io'],  // 又回到 200 Pro
+    [27.3, { at: [1490, 1080], d: .265, yaw: 7, pitch: 4, fov: 48 }, 'io'],   // 下摇到「推理强度」
+    [28.7, { at: [1245, 1058], d: .195, yaw: -2, pitch: 5, fov: 46 }, 'io'],   // 左侧子菜单
+    [30.8, { at: [1245, 1082], d: .19 }],
+    [31.9, { at: [1270, 1140], d: .27, yaw: -6, pitch: 5 }, 'io'],
+    [32.6, { at: [1296, 1178], d: .30, yaw: -7, pitch: 5, fov: 50 }, 'io3'],   // 落到「按需确认」chip
+    [34.5, { at: [1424, 1012], d: .335, yaw: -5, pitch: 5, fov: 50 }, 'io'],   // 权限菜单整体入画
     [36.2, { at: [1470, 650], d: .29, yaw: -4, pitch: 5 }, 'io'],
     [37.8, { at: [1560, 700], d: .21, yaw: -2, pitch: 4 }, 'io'],
     [38.4, { at: [1562, 702], d: .195 }, 'o2'],
-    [40.6, { at: [1220, 535], d: .27, yaw: -6, pitch: 4, fov: 46 }, 'io'],
-    [50.4, { at: [1560, 538], d: .26, yaw: -3, pitch: 4 }, 'lin'],
+    [40.6, { at: [1230, 1210], d: .27, yaw: -6, pitch: 4, fov: 46 }, 'io'],
+    [50.4, { at: [1560, 1200], d: .26, yaw: -3, pitch: 4 }, 'lin'],
     [52.6, { at: [1416, 400], d: .44, yaw: -2, pitch: 5, fov: 60 }, 'io'],
     [57.6, { at: [1416, 430], d: .46, yaw: -2, pitch: 5 }],
     // 浏览器爆发：始终拍屏幕本身——先拉远到屏幕刚好占满画面，再在屏幕范围内左右快摇
@@ -308,8 +314,8 @@
     [166.0, { at: ['#a2', 120, 0], d: .29, yaw: -2, pitch: 4, fov: 46, sh: 1.3 }, 'io'],
     [174.4, { at: ['#am', 0, 0], d: .24, yaw: -1, pitch: 4 }, 'sine'],
     [179.8, { at: ['#am', 0, 10], d: .215, yaw: -1, pitch: 4 }, 'sine'],
-    [183.0, { at: [2432, 1416], d: .2, yaw: 6, pitch: 9, fov: 46, ft: [2432, 1416] }, 'io'],
-    [186.6, { at: [2436, 1416], d: .19, yaw: 6, pitch: 9, sh: 1.8 }],
+    [183.0, { at: [2438, 24], d: .235, yaw: 6, pitch: 9, fov: 46, ft: [2438, 24] }, 'io'],
+    [186.6, { at: [2440, 24], d: .225, yaw: 6, pitch: 9, sh: 1.8 }],
     [189.4, { at: ['#z', 30, 0], d: .23, yaw: -2, pitch: 5, fov: 46, sh: 2.1 }, 'io'],
     [193.6, { at: ['#z', 30, 0], d: .21, yaw: -2, pitch: 5 }],
     [196.2, { at: [1290, 720], d: .56, yaw: -3, pitch: 5, fov: 60, sh: 2.4 }, 'io'],

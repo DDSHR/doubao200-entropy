@@ -1,11 +1,14 @@
-# 渲染产物与中间文件（都可以重新生成）
+# 渲染中间产物与成片（体积大，不入库）
 out/
 *.mp4
-tools/render.log
+*.bin
+*.wav
+*.aac
 
-# 没有用到的素材
-assets/4K*
-
-# 系统文件
+# 系统 / 编辑器
+.DS_Store
 Thumbs.db
-desktop.ini
+__pycache__/
+*.pyc
+.idea/
+.vscode/

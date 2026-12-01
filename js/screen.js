@@ -1,58 +1,88 @@
 'use strict';
 // ============================================================================
-//  screen.js —— 显示器上的全部像素：壁纸、桌面、Claude、浏览器、任务栏、光标、故障
+//  screen.js —— 显示器上的全部像素：macOS 壁纸、菜单栏、Dock、豆包窗口、浏览器、光标、故障
+//  说明：时间轴、事件、光标轨迹、机位、声音全部来自 story.js / camera.js / audio.js，本文件只负责"画"。
 // ============================================================================
 (() => {
   const T = O.T, G = O.G, { UI, UID, MONO } = O.FONT;
-  let cv, c, wall;
+  let cv, c, wall, dockSet = null;
+  const ICN = ['00', '01', '02', '03', '04', '05', '06', '08', '09', '10', '11', '12', '13', '14', '15', '16'];
+  // 壁纸：macOS 风格深色渐变（不含任何文字/图标）
   function makeWallpaper() {
     const w = document.createElement('canvas'); w.width = O.SW; w.height = O.SH; const x = w.getContext('2d'); x.scale(O.LS, O.LS);
-    const g = x.createLinearGradient(0, 0, 2560, 1440); g.addColorStop(0, '#0a0d16'); g.addColorStop(.55, '#0c1220'); g.addColorStop(1, '#06070b'); x.fillStyle = g; x.fillRect(0, 0, 2560, 1440);
+    const g = x.createLinearGradient(0, 0, 2560, 1440);
+    g.addColorStop(0, '#101a26'); g.addColorStop(.45, '#16283a'); g.addColorStop(1, '#0a1018');
+    x.fillStyle = g; x.fillRect(0, 0, 2560, 1440);
     const blob = (cx, cy, r, col) => { const gg = x.createRadialGradient(cx, cy, 0, cx, cy, r); gg.addColorStop(0, col); gg.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gg; x.fillRect(0, 0, 2560, 1440); };
-    blob(700, 1100, 900, 'rgba(32,52,92,.55)'); blob(1900, 300, 800, 'rgba(60,34,70,.35)'); blob(1500, 900, 520, 'rgba(24,70,90,.25)');
-    x.globalAlpha = .07; for (let i = 0; i < 40; i++) { x.strokeStyle = i % 2 ? '#7fa6ff' : '#b58cff'; x.lineWidth = 1; x.beginPath(); for (let k = 0; k <= 60; k++) { const px = k / 60 * 2560, py = 720 + Math.sin(k * .09 + i * .23) * (220 + i * 9) + (i - 20) * 14; k ? x.lineTo(px, py) : x.moveTo(px, py); } x.stroke(); }
+    blob(760, 1180, 980, 'rgba(28,74,92,.55)'); blob(1980, 260, 860, 'rgba(38,56,104,.5)'); blob(1560, 980, 620, 'rgba(22,60,70,.28)');
+    x.globalAlpha = .06; for (let i = 0; i < 34; i++) {
+      x.strokeStyle = i % 2 ? '#5fa8c8' : '#7f8fd0'; x.lineWidth = 2;
+      x.beginPath(); for (let k = 0; k <= 56; k++) { const px = k / 56 * 2560, py = 760 + Math.sin(k * .1 + i * .21) * (250 + i * 10) + (i - 17) * 15; k ? x.lineTo(px, py) : x.moveTo(px, py); } x.stroke();
+    }
     x.globalAlpha = 1; return w;
   }
-  function icon(x, y, kind) {
-    c.save(); c.translate(x, y);
-    if (kind === 'start') { c.fillStyle = '#4cc2ff'; [[-11, -11], [1, -11], [-11, 1], [1, 1]].forEach(([a, b]) => c.fillRect(a, b, 10, 10)); }
-    else if (kind === 'search') { c.strokeStyle = '#e6e6e6'; c.lineWidth = 2; c.beginPath(); c.arc(-2, -2, 7, 0, 7); c.moveTo(3, 3); c.lineTo(9, 9); c.stroke(); }
-    else if (kind === 'task') { c.strokeStyle = '#e6e6e6'; c.lineWidth = 1.6; c.strokeRect(-10, -8, 12, 14); c.strokeRect(-2, -4, 12, 14); }
-    else if (kind === 'files') { c.fillStyle = '#f2c14e'; O.rr(c, -12, -8, 24, 18, 3); c.fill(); c.fillStyle = '#e0a52a'; O.rr(c, -12, -11, 11, 6, 2); c.fill(); }
-    else if (kind === 'web') { const g = c.createLinearGradient(-12, -12, 12, 12); g.addColorStop(0, '#36c1a6'); g.addColorStop(1, '#2f6fe0'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, 12, 0, 7); c.fill(); c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 1.4; c.beginPath(); c.ellipse(0, 0, 5, 12, 0, 0, 7); c.moveTo(-12, 0); c.lineTo(12, 0); c.stroke(); }
-    else if (kind === 'term') { c.fillStyle = '#2b2b2b'; O.rr(c, -12, -10, 24, 20, 3); c.fill(); c.strokeStyle = '#ccc'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(-7, -4); c.lineTo(-2, 0); c.lineTo(-7, 4); c.moveTo(0, 5); c.lineTo(6, 5); c.stroke(); }
-    else if (kind === 'claude') { c.fillStyle = '#d97757'; O.rr(c, -12, -12, 24, 24, 6); c.fill(); O.spark(c, 0, 0, 9, .2, '#fff4ee'); }
-    c.restore();
-  }
-  function taskbar(t, nBrowsers) {
-    c.fillStyle = 'rgba(30,31,34,.94)'; c.fillRect(0, 1392, 2560, 48); c.fillStyle = 'rgba(255,255,255,.07)'; c.fillRect(0, 1392, 2560, 1);
-    const items = ['start', 'search', 'task', 'files', 'web', 'term', 'claude'], x0 = 1280 - items.length * 44 / 2 + 22;
-    items.forEach((k, i) => {
-      const x = x0 + i * 44, y = 1416;
-      if (k === 'claude') { c.fillStyle = 'rgba(255,255,255,.08)'; O.rr(c, x - 20, 1396, 40, 40, 5); c.fill(); c.fillStyle = '#4cc2ff'; O.rr(c, x - 8, 1434, 16, 3, 1.5); c.fill(); }
-      if (k === 'web' && nBrowsers > 0) { c.fillStyle = 'rgba(255,255,255,.05)'; O.rr(c, x - 20, 1396, 40, 40, 5); c.fill(); c.fillStyle = '#9aa0a6'; O.rr(c, x - 3, 1434, 6, 3, 1.5); c.fill(); if (nBrowsers > 1) { c.fillStyle = 'rgba(255,255,255,.12)'; O.rr(c, x - 17, 1398, 36, 36, 5); c.fill(); } }
-      icon(x, y, k);
-      if (k === 'web' && nBrowsers > 1) { c.fillStyle = '#c42b1c'; c.beginPath(); c.arc(x + 12, y - 11, 9, 0, 7); c.fill(); c.font = `600 10px ${UI}`; c.fillStyle = '#fff'; c.textAlign = 'center'; c.fillText(nBrowsers > 99 ? '99+' : String(nBrowsers), x + 12, y - 7.5); c.textAlign = 'left'; }
+  // ---------------- 菜单栏 ----------------
+  function menubar(t) {
+    c.fillStyle = 'rgba(12,14,18,.78)'; c.fillRect(0, 0, 2560, 30);
+    c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(0, 29, 2560, 1);
+    c.textBaseline = 'middle';
+    // 苹果标
+    c.fillStyle = '#ececee';
+    c.beginPath(); c.moveTo(22, 19.6); c.quadraticCurveTo(16.6, 18.6, 18.2, 13.6); c.quadraticCurveTo(23, 13.2, 23.8, 12); c.quadraticCurveTo(21, 9.2, 24, 8.4); c.quadraticCurveTo(26.2, 8.2, 26.6, 9.2); c.quadraticCurveTo(23.6, 10.2, 24.6, 13.2); c.quadraticCurveTo(27.8, 14.4, 26.6, 18.8); c.lineTo(22, 19.6); c.fill();
+    // 左侧菜单：豆包 粗体在最前
+    let x = 46;
+    const items = [['豆包', 1], ['文件', 0], ['编辑', 0], ['显示', 0], ['窗口', 0], ['帮助', 0]];
+    items.forEach(([n, bold]) => {
+      c.font = bold ? `600 15px ${UI}` : `15px ${UI}`; c.fillStyle = bold ? '#ffffff' : '#e0e1e3';
+      c.fillText(n, x, 15.5); x += c.measureText(n).width + 26;
     });
-    // 托盘
-    const tx = 2560 - 12; c.fillStyle = '#e6e6e6'; c.textAlign = 'right';
-    c.font = `12px ${UI}`; c.fillText(O.clockStr(t), tx - 46, 1412); c.fillText('2026/11/15', tx - 46, 1430);
-    c.strokeStyle = '#e6e6e6'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(tx - 22, 1406); c.lineTo(tx - 12, 1406); c.lineTo(tx - 12, 1424); c.lineTo(tx - 28, 1424); c.lineTo(tx - 28, 1412); c.stroke();
-    const st = O.inputAt(t); c.font = `13px ${UI}`; c.fillText(st.en ? '英' : '中', tx - 140, 1422);
-    c.beginPath(); c.moveTo(tx - 176, 1414); c.lineTo(tx - 170, 1414); c.lineTo(tx - 164, 1408); c.lineTo(tx - 164, 1426); c.lineTo(tx - 170, 1420); c.lineTo(tx - 176, 1420); c.closePath(); c.stroke();
-    c.beginPath(); c.arc(tx - 200, 1424, 2, 0, 7); c.moveTo(tx - 206, 1418); c.arc(tx - 200, 1424, 8, -2.4, -.75); c.moveTo(tx - 211, 1413); c.arc(tx - 200, 1424, 14, -2.4, -.75); c.stroke();
-    c.beginPath(); c.moveTo(tx - 236, 1420); c.lineTo(tx - 231, 1414); c.lineTo(tx - 226, 1420); c.stroke();
-    c.textAlign = 'left';
+    // 右侧状态：拼 / Wi‑Fi / 搜索 / 控制中心 / 日期时间
+    c.font = `600 14.5px ${UI}`; c.fillStyle = '#ececee'; c.textAlign = 'right';
+    const cw = c.measureText(O.clockStr(t)).width, clockR = 2550 - 8, clockL = clockR - cw;
+    c.fillText(O.clockStr(t), clockR, 15.5); c.textAlign = 'left';
+    // 控制中心：两个胶囊
+    const ccx = clockL - 26;
+    c.strokeStyle = '#dcdde0'; c.lineWidth = 1.3;
+    O.rr(c, ccx - 13, 8.5, 26, 5.5, 2.7); c.stroke();
+    O.rr(c, ccx - 13, 16, 26, 5.5, 2.7); c.stroke();
+    c.fillStyle = '#dcdde0'; c.beginPath(); c.arc(ccx + 3, 11.2, 2.1, 0, 7); c.fill();
+    c.fillStyle = 'rgba(12,14,18,.9)'; c.beginPath(); c.arc(ccx + 10, 18.7, 2.6, 0, 7); c.fill(); c.strokeStyle = '#dcdde0'; c.beginPath(); c.arc(ccx + 10, 18.7, 2.6, 0, 7); c.stroke();
+    // 搜索
+    const sx = clockL - 60;
+    c.strokeStyle = '#dfe0e2'; c.lineWidth = 1.4;
+    c.beginPath(); c.arc(sx, 14, 5.4, 0, 7); c.stroke();
+    c.beginPath(); c.moveTo(sx + 4, 18.2); c.lineTo(sx + 8.2, 22.4); c.stroke();
+    // Wi‑Fi
+    const wx = clockL - 94;
+    c.strokeStyle = '#dfe0e2'; c.lineWidth = 1.5;
+    for (let i = 0; i < 3; i++) { c.beginPath(); c.arc(wx, 21, 4.5 + i * 4.2, -2.56, -.58); c.stroke(); }
+    c.fillStyle = '#dfe0e2'; c.beginPath(); c.arc(wx, 21, 1.8, 0, 7); c.fill();
+    // 输入法「拼」
+    const ix = clockL - 136;
+    c.font = `600 12px ${UI}`; const iw = c.measureText('拼').width + 14;
+    c.fillStyle = 'rgba(255,255,255,.16)'; O.rr(c, ix, 7.5, iw, 16, 4); c.fill();
+    c.fillStyle = '#f2f2f4'; c.fillText(O.inputAt(t).en ? 'ABC' : '拼', ix + 7, 15.8);
   }
-  function desktopIcons() {
-    const items = [['回收站', 'bin'], ['项目', 'dir'], ['论文草稿.docx', 'doc']];
-    items.forEach(([n, k], i) => {
-      const x = 52, y = 40 + i * 104;
-      if (k === 'bin') { c.strokeStyle = '#cfd6e0'; c.lineWidth = 2; c.strokeRect(x - 14, y + 6, 28, 34); c.beginPath(); c.moveTo(x - 18, y + 6); c.lineTo(x + 18, y + 6); c.stroke(); }
-      else if (k === 'dir') { c.fillStyle = '#f2c14e'; O.rr(c, x - 22, y + 6, 44, 34, 4); c.fill(); }
-      else { c.fillStyle = '#2b579a'; O.rr(c, x - 16, y + 2, 32, 40, 3); c.fill(); c.fillStyle = '#fff'; c.font = `600 18px ${UI}`; c.textAlign = 'center'; c.fillText('W', x, y + 30); }
-      c.font = `12.5px ${UI}`; c.fillStyle = '#fff'; c.textAlign = 'center'; c.shadowColor = 'rgba(0,0,0,.8)'; c.shadowBlur = 3; c.fillText(n, x, y + 62); c.shadowBlur = 0; c.textAlign = 'left';
-    });
+  // ---------------- Dock ----------------
+  const DOCK = { size: 46, gap: 12, pad: 14, h: 68, y: 1440 - 68 - 6 };
+  function dock(t) {
+    const n = ICN.length + 2, pitch = DOCK.size + DOCK.gap;
+    const w = n * DOCK.size + (n - 1) * DOCK.gap + DOCK.pad * 2;
+    const x = (2560 - w) / 2, cy = DOCK.y + DOCK.h / 2;
+    c.save(); c.shadowColor = 'rgba(0,0,0,.55)'; c.shadowBlur = 26; c.shadowOffsetY = 8;
+    c.fillStyle = 'rgba(232,236,244,.16)'; O.rr(c, x, DOCK.y, w, DOCK.h, 22); c.fill(); c.restore();
+    c.strokeStyle = 'rgba(255,255,255,.22)'; c.lineWidth = 1; O.rr(c, x + .5, DOCK.y + .5, w - 1, DOCK.h - 1, 22); c.stroke();
+    const ss = DOCK.size;
+    for (let i = 0; i < n; i++) {
+      const ix = x + DOCK.pad + i * (ss + DOCK.gap);
+      const key = i < ICN.length ? ICN[i] : i === ICN.length ? 'doubao' : 'trash';
+      const im = dockSet && dockSet[key];
+      if (im && im.complete && im.naturalWidth) c.drawImage(im, ix, cy - ss / 2, ss, ss);
+      else { c.fillStyle = '#3a3f47'; O.rr(c, ix, cy - ss / 2, ss, ss, 10); c.fill(); }
+      if (key === 'doubao') { c.fillStyle = 'rgba(255,255,255,.85)'; c.beginPath(); c.arc(ix + ss / 2, DOCK.y + DOCK.h - 5, 2.6, 0, 7); c.fill(); }
+    }
+    const sepX = x + DOCK.pad + ICN.length * (ss + DOCK.gap) - DOCK.gap / 2 - 3;
+    c.fillStyle = 'rgba(255,255,255,.18)'; c.fillRect(sepX, DOCK.y + 12, 1, DOCK.h - 24);
   }
   // ---------------- 光标 ----------------
   function cursorKind(t, p) {
@@ -80,12 +110,18 @@
   O.Screen = {
     init() {
       cv = document.createElement('canvas'); cv.width = O.SW; cv.height = O.SH; c = cv.getContext('2d', { alpha: false });
-      wall = makeWallpaper(); O.Pages.init(); this.cv = cv; return cv;
+      wall = makeWallpaper(); O.Pages.init(); this.cv = cv;
+      // Dock 图标：assets/dock/*.svg，由 tools/make_assets.py 生成的几何占位图（不含第三方商标素材）
+      const set = {};
+      const load = (key, src) => { const im = new Image(); im.src = src; set[key] = im; };
+      ICN.forEach(k => load(k, 'assets/dock/' + k + '.svg'));
+      load('doubao', 'assets/dock/app.svg'); load('trash', 'assets/dock/trash.svg');
+      dockSet = set;
+      return cv;
     },
-    // 画 t 时刻的屏幕；返回 { lum: 粗略平均亮度 }
     draw(t0) {
       let t = t0;
-      if (t >= T.freeze0 && t < T.freeze1) t = T.freeze0;                 // 卡死 3 帧
+      if (t >= T.freeze0 && t < T.freeze1) t = T.freeze0;
       c.setTransform(1, 0, 0, 1, 0, 0);
       const era = O.era(t);
       if (t < T.wake + .02 || t >= T.sleep) { c.fillStyle = '#000'; c.fillRect(0, 0, O.SW, O.SH); return; }
@@ -93,7 +129,6 @@
       if (era === 'black') { c.fillStyle = '#000'; c.fillRect(0, 0, O.SW, O.SH); return; }
       c.drawImage(wall, 0, 0);
       c.setTransform(O.LS, 0, 0, O.LS, 0, 0);
-      desktopIcons();
       O.curNow = O.cursorAt(t);
       O.Claude.draw(c, t);
       let nb = 0;
@@ -101,11 +136,9 @@
         const hl = t >= 72.3 && t < T.close ? (Math.floor(t * 8.5) % 3 === 0 ? 0 : 1) * sstep(72.3, 72.8, t) : 0;
         for (const w of O.browsers) if (t >= w.t) { O.drawBrowser(c, w, t, hl); nb++; }
       }
-      taskbar(t, nb);
+      dock(t); menubar(t);
       if (t >= T.desk && !(t >= T.white && t < T.back + 1.0)) drawCursor(t, O.curNow, cursorKind(t, O.curNow));
-      // 唤醒时淡入
       if (t < T.desk + .18) { c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = `rgba(0,0,0,${1 - clamp((t - T.desk) / .18)})`; c.fillRect(0, 0, O.SW, O.SH); }
-      // 计算时的撕裂与闪烁
       c.setTransform(1, 0, 0, 1, 0, 0);
       if (t >= T.start + 3 && t < T.done) {
         const f = Math.floor(t * 30), k = (t - T.start) / (T.done - T.start);
@@ -113,7 +146,6 @@
         if (O.hash(f, 15) < .08 * k) { c.fillStyle = `rgba(255,255,255,${.06 + .12 * O.hash(f, 16)})`; c.fillRect(0, 0, O.SW, O.SH); }
       }
       if (t >= T.done && t < T.white) { c.fillStyle = `rgba(255,255,255,${.85 * sstep(T.done + .05, T.white, t)})`; c.fillRect(0, 0, O.SW, O.SH); }
-      // 信号恢复后的系统故障（点击「开始」后立刻消失）。按钮那一行保持完好。
       const ga = O.glitchAmt(t);
       if (ga > 0) {
         const f = Math.floor(t * 30), ge = O.glitchAt(t), b = O.cardBtns && t > 155.3 ? O.cardBtns.go[1] * O.LS : -1e4;
