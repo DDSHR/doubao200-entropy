@@ -10,6 +10,8 @@
 ![预览](docs/preview-1.jpg)
 ![预览](docs/preview-2.jpg)
 
+> **仓库分支说明**：本仓库是 [naichashu66/opus50-entropy](https://github.com/naichashu66/opus50-entropy) 的 fork。`main` 分支与上游完全一致（未做改动），豆包版的所有改动都在 **`doubao-ui`** 分支上，默认分支也已设为 `doubao-ui`。想比对原版，切到 `main` 即可；想给上游提 PR，从 `doubao-ui` 发起。
+
 ---
 
 ## 一、这个项目从哪来
